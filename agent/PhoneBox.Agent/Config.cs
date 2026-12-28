@@ -136,6 +136,9 @@ public sealed class AgentConfig
     /// <summary>The local Basalt inference engine on the Basalt widget (status, models and chat); off until its address is entered.</summary>
     [JsonConverter(typeof(LenientSectionJsonConverter<BasaltConfig>))]
     public BasaltConfig Basalt { get; set; } = new();
+    /// <summary>The Call coach's speech and chat servers; off until the speech server's address is entered.</summary>
+    [JsonConverter(typeof(LenientSectionJsonConverter<CoachConfig>))]
+    public CoachConfig Coach { get; set; } = new();
     /// <summary>OpenCode prompts and sessions on the phone; everything is off until the settings page turns it on.</summary>
     [JsonPropertyName("opencode")]
     public OpenCodeConfig OpenCode { get; set; } = new();
@@ -2415,6 +2418,7 @@ public sealed partial class ConfigStore(string path)
         kept |= SlackConfig.KeepToken(proposed, current.Slack);
         kept |= OllamaConfig.KeepApiKey(proposed, current.Ollama);
         kept |= BasaltConfig.KeepApiKey(proposed, current.Basalt);
+        kept |= CoachConfig.KeepKeys(proposed, current.Coach);
         kept |= ZaiConfig.KeepApiKey(proposed, current.Zai);
         kept |= MiniMaxConfig.KeepApiKey(proposed, current.MiniMax);
         kept |= OpenCodeGoConfig.KeepApiKey(proposed, current.OpenCodeGo);
@@ -3137,6 +3141,7 @@ public sealed partial class ConfigStore(string path)
         c.LlamaSwap ??= new();
         c.LlamaSwap.Url = NormalizeLlamaSwapUrl(c.LlamaSwap.Url);
         c.LlamaSwap.RefreshSeconds = Math.Clamp(c.LlamaSwap.RefreshSeconds, 10, 3600);
+        c.Coach = CoachConfig.Normalized(c.Coach);
         c.Basalt ??= new();
         c.Basalt.Url = NormalizeBasaltUrl(c.Basalt.Url);
         c.Basalt.RefreshSeconds = Math.Clamp(c.Basalt.RefreshSeconds, 10, 3600);
