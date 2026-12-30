@@ -1,13 +1,42 @@
-name: windows sound probe
+name: windows sound check
 on: { push: { branches: ['check/windows-sound'] } }
 permissions: { contents: read }
 jobs:
-  probe:
+  check:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
-      - shell: pwsh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { ref: feat/call-coach-words, path: agent-src, persist-credentials: false }
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with: { dotnet-version: 10.0.x }
+      - name: Virtual sound output, on this throwaway machine only
+        shell: pwsh
         run: |
-          Get-Service Audiosrv, AudioEndpointBuilder | Format-Table -Auto
+          git clone -q https://github.com/LABSN/sound-ci-helpers "$env:RUNNER_TEMP/snd"
+          git -C "$env:RUNNER_TEMP/snd" checkout -q 55846af113d30a2e6aa99be178b41a59ea92c759
+          & "$env:RUNNER_TEMP/snd/windows/setup_sound.ps1"
           Get-CimInstance Win32_SoundDevice | Format-Table -Auto
-          (Get-CimInstance Win32_OperatingSystem).Caption
+      - name: Build
+        shell: pwsh
+        run: dotnet build agent-src/agent/PhoneBox.Agent -c Release -f net10.0-windows10.0.19041.0 -v q --nologo | Select-Object -Last 4
+      - name: Speech server and browser driver
+        shell: pwsh
+        env: { GH_TOKEN: '${{ github.token }}', PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
+        run: |
+          gh release download -R ggml-org/whisper.cpp -p whisper-bin-x64.zip -D $env:RUNNER_TEMP
+          Expand-Archive "$env:RUNNER_TEMP/whisper-bin-x64.zip" "$env:RUNNER_TEMP/whisper"
+          curl.exe -sSfL -o "$env:RUNNER_TEMP/ggml-base.en.bin" https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin
+          npm i --no-save --silent playwright
+      - name: A spoken call
+        shell: pwsh
+        run: check/run.ps1
+      - name: Unit tests of the coach
+        if: always()
+        shell: pwsh
+        run: dotnet test agent-src/agent/PhoneBox.Agent.Tests --filter "FullyQualifiedName~Coach|FullyQualifiedName~BrowserPanel" --nologo -v q | Select-String 'Passed!|Failed'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: result, path: result }
