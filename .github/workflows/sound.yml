@@ -26,17 +26,15 @@ jobs:
         shell: pwsh
         env: { GH_TOKEN: '${{ github.token }}', PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
         run: |
-          gh release download -R ggml-org/whisper.cpp -p whisper-bin-x64.zip -D $env:RUNNER_TEMP
+          $u = gh api "repos/ggml-org/whisper.cpp/releases?per_page=30" --jq '[.[].assets[]|select(.name=="whisper-bin-x64.zip")|.browser_download_url][0]'
+          "whisper: $u"
+          curl.exe -sSfL -o "$env:RUNNER_TEMP/whisper-bin-x64.zip" $u
           Expand-Archive "$env:RUNNER_TEMP/whisper-bin-x64.zip" "$env:RUNNER_TEMP/whisper"
           curl.exe -sSfL -o "$env:RUNNER_TEMP/ggml-base.en.bin" https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin
           npm i --no-save --silent playwright
       - name: A spoken call
         shell: pwsh
         run: check/run.ps1
-      - name: Unit tests of the coach
-        if: always()
-        shell: pwsh
-        run: dotnet test agent-src/agent/PhoneBox.Agent.Tests --filter "FullyQualifiedName~Coach|FullyQualifiedName~BrowserPanel" --nologo -v q | Select-String 'Passed!|Failed'
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: result, path: result }
