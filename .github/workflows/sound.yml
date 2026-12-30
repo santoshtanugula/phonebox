@@ -1,0 +1,13 @@
+name: windows sound probe
+on: { push: { branches: ['check/windows-sound'] } }
+permissions: { contents: read }
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - shell: pwsh
+        run: |
+          Get-Service Audiosrv, AudioEndpointBuilder | Format-Table -Auto
+          Get-CimInstance Win32_SoundDevice | Format-Table -Auto
+          (Get-CimInstance Win32_OperatingSystem).Caption
