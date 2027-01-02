@@ -1,0 +1,24 @@
+name: call coach phone check
+on: { push: { branches: ['check/phone'] } }
+permissions: { contents: read, statuses: write }
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { ref: feat/call-coach-words, path: agent-src, persist-credentials: false }
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with: { dotnet-version: 10.0.x }
+      - run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq pipewire pipewire-pulse wireplumber pulseaudio-utils pipewire-bin ffmpeg dbus >/dev/null 2>&1
+          dotnet build agent-src/agent/PhoneBox.Agent -c Release -f net10.0 -v q --nologo | tail -2 &
+          git clone -q --depth 1 https://github.com/ggml-org/whisper.cpp $RUNNER_TEMP/w
+          cmake -S $RUNNER_TEMP/w -B $RUNNER_TEMP/w/b -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF >/dev/null; cmake --build $RUNNER_TEMP/w/b -j4 --target whisper-server >/dev/null 2>&1; cp $RUNNER_TEMP/w/b/bin/whisper-server $RUNNER_TEMP/
+          curl -sSfL -o $RUNNER_TEMP/ggml-base.en.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin
+          curl -sSfL -o $RUNNER_TEMP/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64; chmod +x $RUNNER_TEMP/cloudflared
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --no-save --silent playwright; wait
+      - run: check/run.sh
+        env: { STATUS_TOKEN: '${{ github.token }}' }
